@@ -109,6 +109,8 @@
     $('updatedLabel').innerHTML = S.fromCache === 'loading' ? `<i class="warn"></i> Данные на ${esc(upd)}, загружаю свежие…`
       : S.fromCache ? `<i class="warn"></i> Таблица не ответила, показаны сохранённые данные на ${esc(upd)}`
       : `<i></i> Данные таблицы на ${esc(upd)} · обновляются каждый час`;
+    const broken = brokenSources();
+    if (broken.length && !S.fromCache) $('updatedLabel').innerHTML += ` · <a href="#quality" class="head-alert">⚠ не обновляется: ${esc(broken.map(x => x.source).join(', '))}</a>`;
 
     // фильтры
     $('filters').hidden = t.filters === 'none';
@@ -572,13 +574,16 @@
 
   // ================= Вкладка «Качество данных» =================
   function statusOf(name) { const s = (S.db.statuses || []).find(x => x.source === name); return s ? s.status || '' : ''; }
+  // источник, который сейчас не обновляется (статус пишет скрипт таблицы: «нет доступа…», «ошибка…»)
+  function brokenSources() { return ((S.db && S.db.statuses) || []).filter(x => /^(нет доступа|ошибка)/i.test(String(x.status || ''))); }
   function renderQuality() {
     const db = S.db, rows = rowsNow(), t = D.sum(rows), dc = D.byDirChannel(db, rows);
     const unk = (dc['Не определено'] || {}).total || D.zero();
     const unkPaid = ((dc['Платный'] || {}).channels || {});
     const units = Object.keys(db.units).map(k => Object.assign({key: k}, db.units[k]));
     const inPeriod = u => u.date && u.date >= S.from && u.date <= S.to;
-    const noLink = units.filter(u => u.code && inPeriod(u) && !u.link && u.type !== 'Кодовое слово' && u.channel !== 'Сторис');
+    // ссылка нужна только публикациям Instagram: по ней подтягивается статистика (у Telegram и почты охват из рабочей таблицы)
+    const noLink = units.filter(u => u.code && inPeriod(u) && !u.link && u.type !== 'Кодовое слово' && u.channel !== 'Сторис' && !/^ТГ|Почта/.test(u.channel || ''));
     const autoIg = units.filter(u => inPeriod(u) && /авто \(нет в рабочей таблице\)/.test(u.source || ''));
     const noFormat = units.filter(u => u.code && inPeriod(u) && u.direction === 'Органика' && !(u.details && u.details.format));
     const lastAds = db.ads.length ? db.ads[db.ads.length - 1].date : '';
@@ -589,6 +594,7 @@
 
     let h = pageTitle('Качество данных', 'Что сейчас неточно и откуда цифры', `${esc(D.rangeLabel(S.from, S.to))}. Проверки пересчитываются при каждом открытии.`);
     h += `<div class="quality-grid">`;
+    brokenSources().forEach(x => { h += issue('critical', 'ИСТОЧНИК', `${esc(x.source)} не обновляется`, `${esc(String(x.status).charAt(0).toUpperCase() + String(x.status).slice(1))}. Последняя попытка ${esc(x.updated)}. Остальные цифры обновляются как обычно; что делать, написано в ИНСТРУКЦИИ, раздел «Если сломалось».`); });
     h += unk.forms ? issue(unk.forms / (t.forms || 1) > 0.2 ? 'critical' : 'warning', 'АНКЕТЫ', `${M('forms', unk.forms)} ${plural(unk.forms, 'анкета', 'анкеты', 'анкет')} без источника (${share(unk.forms, t.forms)})`,
       'У сделки в amoCRM нет метки трафика и кода. Они входят в общий итог, но не попадают ни в одно направление.')
       : issue('ok', 'АНКЕТЫ', 'У всех анкет есть источник', 'За период нет анкет с неопределённым направлением.');
@@ -600,7 +606,7 @@
     h += adsLag !== null && adsLag > 1 ? issue('warning', 'РЕКЛАМА', `Таблица таргетолога по ${D.dFull(lastAds)}`, `Нет данных о расходе за ${adsLag} ${plural(adsLag, 'день', 'дня', 'дней')}: расход, показы и клики за эти дни пустые.`)
       : issue('ok', 'РЕКЛАМА', 'Реклама свежая', lastAds ? `Последний день в таблице таргетолога: ${D.dFull(lastAds)}.` : 'Данных о рекламе пока нет.');
     h += noLink.length ? issue('warning', 'ССЫЛКИ', `${noLink.length} ${plural(noLink.length, 'публикация', 'публикации', 'публикаций')} без ссылки`, 'Без ссылки на Instagram не подтягиваются охват и статистика. Добавьте ссылку в рабочую таблицу.', `<ul>${names(noLink)}</ul>`)
-      : issue('ok', 'ССЫЛКИ', 'У публикаций есть ссылки', 'Все публикации периода связаны с Instagram или Telegram.');
+      : issue('ok', 'ССЫЛКИ', 'У публикаций есть ссылки', 'Все публикации Instagram за период связаны со ссылкой.');
     h += autoIg.length ? issue('info', 'INSTAGRAM', `${autoIg.length} ${plural(autoIg.length, 'публикация', 'публикации', 'публикаций')} нет в рабочей таблице`, 'Они пришли из Instagram автоматически и уже считаются. Чтобы добавить формат и сценарий, заведите их строку в рабочей таблице.', `<ul>${names(autoIg)}</ul>`)
       : issue('ok', 'INSTAGRAM', 'Все публикации Instagram есть в рабочей таблице', 'Авто-строк за период нет.');
     h += noFormat.length ? issue('info', 'ФОРМАТ', `${noFormat.length} без формата и сценария`, 'Формат, сценарий и описание берутся из рабочей таблицы (колонки «Формат», «Сценарий», «Описание») и видны в карточке публикации.', `<ul>${names(noFormat)}</ul>`)
