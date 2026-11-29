@@ -29,6 +29,8 @@ button { font: inherit }
 .head-meta { font-size: 12px; color: #c6cbd1 }
 .head-meta i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #42cf84; margin-right: 5px }
 .head-meta i.warn { background: #f0a93b }
+.head-meta .head-alert { color: #ffd9a0; font-weight: 600; text-decoration: none; border: 0; padding: 0 }
+.head-meta .head-alert:hover { text-decoration: underline }
 .head-meta a { color: #fff; text-decoration: none; border-left: 1px solid #444a51; padding-left: 12px }
 .head-btn { border: 1px solid #444a51; background: none; color: #fff; border-radius: 6px; padding: 5px 10px; cursor: pointer; font-size: 12px }
 .head-btn:hover { border-color: #8a919b }
