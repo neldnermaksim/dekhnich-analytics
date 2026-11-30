@@ -378,6 +378,8 @@ small.st { display: inline-block; margin: 4px 0 0 }
 .edit-box { display: flex; align-items: center; gap: 16px; flex-wrap: wrap }
 .edit-box > div { display: grid; gap: 2px; margin-right: auto }
 .edit-box.ok { border-left: 4px solid var(--green) }
+.edit-box.err { border-left: 4px solid var(--red) }
+.edit-box.err b { color: var(--red) }
 .edit-box form { display: flex; gap: 8px }
 .edit-box input { height: 37px; border: 1px solid var(--line); border-radius: 7px; padding: 0 10px; font: inherit; width: 200px }
 .edit-msg { width: 100%; margin: 4px 0 0; font-size: 12px; color: var(--red) }
