@@ -312,8 +312,8 @@ tr.chan-row td:first-child { padding-left: 26px }
 }
 
 /* ---------- Короткая полоса фильтров (прилипает при прокрутке) ---------- */
-.sticky-filters { position: fixed; left: 0; right: 0; top: 52px; z-index: 19; background: rgba(255, 255, 255, .97); border-bottom: 1px solid var(--line); box-shadow: 0 4px 14px rgba(20, 23, 26, .06); transform: translateY(-120%); transition: transform .18s; pointer-events: none }
-.sticky-filters.show { transform: none; pointer-events: auto }
+.sticky-filters { position: fixed; left: 0; right: 0; top: 52px; z-index: 19; background: #fff; border-bottom: 1px solid var(--line); box-shadow: 0 4px 14px rgba(20, 23, 26, .06); transform: translateY(-10px); opacity: 0; visibility: hidden; transition: transform .18s, opacity .18s, visibility .18s; pointer-events: none }
+.sticky-filters.show { transform: none; opacity: 1; visibility: visible; pointer-events: auto }
 .sb-inner { max-width: var(--page); margin: auto; padding: 8px 24px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
 .sb-inner > b { font-size: 12px; max-width: 340px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .sb-presets { display: flex; gap: 4px }
