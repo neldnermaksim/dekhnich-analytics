@@ -16,14 +16,13 @@
     {id: 'paid', label: 'Платный трафик', dir: 'Платный', filters: 'channels', render: renderPaid},
     {id: 'base', label: 'Работа с базой', dir: 'Работа с базой', filters: 'channels', render: renderDirection},
     {id: 'plan', label: 'План и затраты', filters: 'none', render: renderPlan},
-    {id: 'quality', label: 'Качество данных', filters: 'period', render: renderQuality},
   ];
-  const TAB_OF_DIR = {'Органика': 'organic', 'Платный': 'paid', 'Работа с базой': 'base', 'Не определено': 'quality'};
+  const TAB_OF_DIR = {'Органика': 'organic', 'Платный': 'paid', 'Работа с базой': 'base'};
 
   // Состояние: что выбрано сейчас. ui хранит сортировки, поиск и переключатели внутри вкладок.
   // cmp — материалы, отмеченные для сравнения; card — открытая карточка; msg — ответ таблицы после правки плана или затрат.
   const S = {db: null, fromCache: false, tab: 'summary', from: '', to: '', preset: '', dirs: null, chans: null, ui: {},
-    cmp: new Set(), card: null, cardMode: null, busy: false, msg: ''};
+    cmp: new Set(), card: null, cardMode: null, busy: false, msg: '', health: false};
   const TABLES = {}; // видимые строки каждой таблицы, для выгрузки в CSV
 
   const $ = id => document.getElementById(id);
@@ -134,12 +133,8 @@
     const db = S.db; if (!db) return;
     const t = tab();
     $('nav').innerHTML = TABS.map(x => `<button type="button" class="nav-btn ${x.id === S.tab ? 'active' : ''}" data-tab="${x.id}">${esc(x.label)}</button>`).join('');
-    const upd = db.updated || '';
-    $('updatedLabel').innerHTML = S.fromCache === 'loading' ? `<i class="warn"></i> Данные на ${esc(upd)}, загружаю свежие…`
-      : S.fromCache ? `<i class="warn"></i> Таблица не ответила, показаны сохранённые данные на ${esc(upd)}`
-      : `<i></i> Данные таблицы на ${esc(upd)} · обновляются каждый час`;
-    const broken = brokenSources();
-    if (broken.length && !S.fromCache) $('updatedLabel').innerHTML += ` · <a href="#quality" class="head-alert">⚠ не обновляется: ${esc(broken.map(x => x.source).join(', '))}</a>`;
+    $('updatedLabel').innerHTML = healthLabel();
+    renderHealthPop();
 
     // фильтры
     $('filters').hidden = t.filters === 'none';
@@ -322,8 +317,6 @@
     const adsCost = rows.filter(r => r.unit.indexOf('ads:') === 0).reduce((s, r) => s + r.cost, 0);
     const periodRows = D.filter(db, {from: S.from, to: S.to, directions: null, channels: null});
     const dcAll = D.byDirChannel(db, periodRows), tAll = D.sum(periodRows);
-    const unk = (D.byDirChannel(db, rows)['Не определено'] || {}).total || D.zero();
-    const costsEmpty = /пусто/i.test(statusOf('Затраты'));
     let h = pageTitle('Сводка · ' + D.rangeLabel(S.from, S.to), 'Сколько вложили и сколько вернулось', `${esc(filterHeading())}. Все цифры считаются по выбранным фильтрам.`);
     h += `<div class="kpi-grid">` +
       kpi('Охват', M('reach', t.reach), 'публикации и показы рекламы') +
@@ -336,9 +329,6 @@
       kpi('ROMI', M('romi', t.romi), t.cost ? 'окупаемость ' + M('payback', t.payback) : 'затрат за период нет', t.romi === null ? '' : t.romi >= 0 ? 'profit-card' : 'loss-card') +
       `</div>`;
     h += planSummary();
-    if (unk.forms) h += `<div class="alert"><strong>${M('forms', unk.forms)} ${plural(unk.forms, 'анкета', 'анкеты', 'анкет')} без источника (${share(unk.forms, t.forms)})</strong>
-      <span>В amoCRM у сделки нет метки или кода, поэтому направление не определено.</span><button type="button" data-tab="quality">Подробнее</button></div>`;
-    if (costsEmpty) h += `<div class="alert info"><strong>Затраты команды не внесены</strong><span>ROMI и окупаемость сейчас считаются только по рекламе. Зарплаты и подрядчиков можно внести прямо здесь, на вкладке «План и затраты».</span><button type="button" data-tab="plan">Внести затраты</button></div>`;
 
     // Направления: нажатие выбирает направление прямо на этой странице (можно несколько), вкладка открывается ссылкой в карточке.
     h += `<div class="panel"><div class="panel-head"><div><h2>Направления</h2><p>Нажмите на карточку, чтобы смотреть всю страницу только по этому направлению; можно выбрать несколько. Ещё раз — снять выбор. Подробности направления — по ссылке «Открыть вкладку».</p></div>
@@ -349,7 +339,7 @@
           <dt>Регистрации</dt><dd>${M('registrations', x.registrations)}</dd><dt>Анкеты</dt><dd>${M('forms', x.forms)}</dd>
           <dt>Валидные</dt><dd>${M('valid', x.valid)}</dd><dt>Продажи</dt><dd>${M('sales', x.sales)}</dd>
           <dt>Сумма продаж</dt><dd>${M('revenue', x.revenue)}</dd><dt>Затраты</dt><dd>${M('cost', x.cost)}</dd><dt>CPL</dt><dd>${M('cpl', x.cpl)}</dd></dl>
-          <button type="button" class="card-link" data-tab="${TAB_OF_DIR[d]}">${d === 'Не определено' ? 'Почему не определено →' : 'Открыть вкладку →'}</button></div>`;
+          ${TAB_OF_DIR[d] ? `<button type="button" class="card-link" data-tab="${TAB_OF_DIR[d]}">Открыть вкладку →</button>` : '<span class="card-note">сделки без метки и кода</span>'}</div>`;
       }).join('') + `</div></div>`;
 
     const steps = [['reach', 'Охват'], ['actions', 'Целевые действия'], ['registrations', 'Регистрации'], ['forms', 'Анкеты'], ['valid', 'Валидные'], ['sales', 'Продажи']];
@@ -421,7 +411,6 @@
       kpi('Продажи', M('sales', t.sales), 'анкета → продажа ' + M('formToSale', t.formToSale)) +
       kpi('Сумма продаж', M('revenue', t.revenue), hasCost ? 'затраты ' + M('cost', t.cost) + ' · ROMI ' + M('romi', t.romi) : 'затрат нет', 'strong-card') +
       `</div>`;
-    if (dir === 'Органика') h += kanalAlert();
     h += channelsPanel(t0.id, dir);
     h += dynamicsBlock(t0.id, rows);
     h += topTable(t0.id, units.filter(u => !u.isUnknown), {title: `Топ-${C.TOP_N} ${dir === 'Органика' ? 'публикаций' : 'материалов'}`, text: 'Самые результативные за период.', kind: dir === 'Органика' ? 'organic' : 'base'});
@@ -477,19 +466,6 @@
         ${filtersOn ? `<button type="button" class="sb-link" data-clear="${id}">Сбросить фильтры таблицы</button>` : ''}
         <span class="muted small">Опубликовано за период: ${M('publications', t.publications)} · с анкетами: ${list.filter(u => u.forms > 0).length} · с продажами: ${list.filter(u => u.sales > 0).length}</span></div>
       ${table(tid, cols, list, {sort: 'revenue', tie: ['sales', 'forms', 'valid', 'registrations', 'reach', 'pubDate'], search: unitSearch, csvName: 'materialy_' + id, pageSize: 25, select: true})}</div>`;
-  }
-
-  // Слово «Канал» до 29.11 вело в бота воркшопа @Yeswebbot, входы с него не записывались.
-  // С 29.11 оно ведёт в основного бота и подключено к таблице. Предупреждаем только про публикации до этой даты.
-  const KANAL_FROM = '2026-11-29';
-  function kanalPubs() {
-    return Object.keys(S.db.units).map(k => Object.assign({key: k}, S.db.units[k]))
-      .filter(u => u.direction === 'Органика' && u.date >= S.from && u.date <= S.to && u.date < KANAL_FROM && /^канал$/i.test(String(u.keyword || '').trim()));
-  }
-  function kanalAlert() {
-    const n = kanalPubs().length;
-    return n ? `<div class="alert info"><strong>${n} ${plural(n, 'публикация', 'публикации', 'публикаций')} на слово «Канал»</strong>
-      <span>До 29.11 это слово вело в бота воркшопа, и входы с него в таблицу не записывались: охват виден, а результат за те дни нет. С 29.11 «Канал» подключён, новые входы, анкеты и продажи с этих публикаций считаются.</span><button type="button" data-tab="quality">Подробнее</button></div>` : '';
   }
 
   // Какой формат (из колонки «Формат» рабочей таблицы) приносит больше. Нажатие на формат показывает его публикации в «Всех материалах».
@@ -741,60 +717,41 @@
     finally { S.busy = false; render(); }
   }
 
-  // ================= Вкладка «Качество данных» =================
-  function statusOf(name) { const s = (S.db.statuses || []).find(x => x.source === name); return s ? s.status || '' : ''; }
-  // источник, который сейчас не обновляется (статус пишет скрипт таблицы: «нет доступа…», «ошибка…»)
-  function brokenSources() { return ((S.db && S.db.statuses) || []).filter(x => /^(нет доступа|ошибка)/i.test(String(x.status || ''))); }
-  function renderQuality() {
-    const db = S.db, rows = rowsNow(), t = D.sum(rows), dc = D.byDirChannel(db, rows);
-    const unk = (dc['Не определено'] || {}).total || D.zero();
-    const units = Object.keys(db.units).map(k => Object.assign({key: k}, db.units[k]));
-    const inPeriod = u => u.date && u.date >= S.from && u.date <= S.to;
-    // ссылка нужна только публикациям Instagram: по ней подтягивается статистика (у Telegram и почты охват из рабочей таблицы)
-    const noLink = units.filter(u => u.code && inPeriod(u) && !u.link && u.type !== 'Кодовое слово' && u.channel !== 'Сторис' && !/^ТГ|Почта/.test(u.channel || ''));
-    const autoIg = units.filter(u => inPeriod(u) && /авто \(нет в рабочей таблице\)/.test(u.source || ''));
-    const noScenario = units.filter(u => u.code && inPeriod(u) && u.direction === 'Органика' && /Рилс|Пробник/.test(u.channel || '') && !(u.details && u.details.scenario));
-    const lastAds = db.ads.length ? db.ads[db.ads.length - 1].date : '';
-    const adsLag = lastAds ? D.daysBetween(lastAds, db.maxDate) - 1 : null;
-    const costsEmpty = /пусто/i.test(statusOf('Затраты'));
-    const names = list => list.slice(0, 8).map(u => `<li><button type="button" class="unit-link" data-unit="${esc(u.key)}">${esc(u.title || u.key)}</button> <span class="muted">${esc(u.code || '')} ${u.date ? D.dShort(u.date) : ''}</span></li>`).join('') + (list.length > 8 ? `<li>и ещё ${list.length - 8}</li>` : '');
-    const issue = (lvl, tag, title, text, extra) => `<div class="issue ${lvl}"><span>${tag}</span><h2>${title}</h2><p>${text}</p>${extra || ''}</div>`;
-
-    let h = pageTitle('Качество данных', 'Что сейчас неточно и откуда цифры', `${esc(D.rangeLabel(S.from, S.to))}. Проверки пересчитываются при каждом открытии.`);
-    h += `<div class="quality-grid">`;
-    brokenSources().forEach(x => { h += issue('critical', 'ИСТОЧНИК', `${esc(x.source)} не обновляется`, `${esc(String(x.status).charAt(0).toUpperCase() + String(x.status).slice(1))}. Последняя попытка ${esc(x.updated)}. Остальные цифры обновляются как обычно; что делать, написано в ИНСТРУКЦИИ, раздел «Если сломалось».`); });
-    h += unk.forms ? issue(unk.forms / (t.forms || 1) > 0.2 ? 'critical' : 'warning', 'АНКЕТЫ', `${M('forms', unk.forms)} ${plural(unk.forms, 'анкета', 'анкеты', 'анкет')} без источника (${share(unk.forms, t.forms)})`,
-      'У сделки в amoCRM нет метки трафика и кода. Они входят в общий итог, но не попадают ни в одно направление.')
-      : issue('ok', 'АНКЕТЫ', 'У всех анкет есть источник', 'За период нет анкет с неопределённым направлением.');
-    const kp = kanalPubs();
-    h += kp.length ? issue('info', 'КОДОВОЕ СЛОВО «КАНАЛ»', `${kp.length} ${plural(kp.length, 'публикация', 'публикации', 'публикаций')} на «Канал» до 29.11`,
-      'До 29.11 слово «Канал» вело в бота воркшопа @Yeswebbot, и входы с него в таблицу не записывались, поэтому результат этих публикаций за те дни не виден. С 29.11 «Канал» ведёт в основного бота и подключён: под каждым постом своя автоматизация, новые входы считаются.', `<ul>${names(kp)}</ul>`) : '';
-    h += costsEmpty ? issue('warning', 'ЗАТРАТЫ', 'Затраты команды не внесены', 'ROMI и окупаемость считаются только по рекламе. Зарплаты и подрядчиков вносят на вкладке «План и затраты».', '<button type="button" class="link-btn" data-tab="plan">Внести затраты →</button>')
-      : issue('ok', 'ЗАТРАТЫ', 'Затраты внесены', esc(statusOf('Затраты')));
-    h += adsLag !== null && adsLag > 1 ? issue('warning', 'РЕКЛАМА', `Таблица таргетолога по ${D.dFull(lastAds)}`, `Нет данных о расходе за ${adsLag} ${plural(adsLag, 'день', 'дня', 'дней')}: расход, показы и клики за эти дни пустые.`)
-      : issue('ok', 'РЕКЛАМА', 'Реклама свежая', lastAds ? `Последний день в таблице таргетолога: ${D.dFull(lastAds)}.` : 'Данных о рекламе пока нет.');
-    h += noLink.length ? issue('warning', 'ССЫЛКИ', `${noLink.length} ${plural(noLink.length, 'публикация', 'публикации', 'публикаций')} без ссылки`, 'Без ссылки на Instagram не подтягиваются охват и статистика. Добавьте ссылку в рабочую таблицу.', `<ul>${names(noLink)}</ul>`)
-      : issue('ok', 'ССЫЛКИ', 'У публикаций есть ссылки', 'Все публикации Instagram за период связаны со ссылкой.');
-    h += autoIg.length ? issue('info', 'INSTAGRAM', `${autoIg.length} ${plural(autoIg.length, 'публикация', 'публикации', 'публикаций')} нет в рабочей таблице`, 'Они пришли из Instagram автоматически и уже считаются. Чтобы добавить формат и сценарий, заведите их строку в рабочей таблице.', `<ul>${names(autoIg)}</ul>`)
-      : issue('ok', 'INSTAGRAM', 'Все публикации Instagram есть в рабочей таблице', 'Авто-строк за период нет.');
-    h += noScenario.length ? issue('info', 'СЦЕНАРИЙ', `${noScenario.length} ${plural(noScenario.length, 'рилс', 'рилса', 'рилсов')} без сценария`, 'Сценарий и описание берутся из рабочей таблицы (колонки «Сценарий видео» и «Описание поста») и видны в карточке и при сравнении.', `<ul>${names(noScenario)}</ul>`)
-      : issue('ok', 'СЦЕНАРИЙ', 'Сценарии заполнены', 'У рилсов периода есть сценарий.');
-    h += `</div>`;
-
-    h += `<div class="panel"><div class="panel-head"><div><h2>Источники данных</h2><p>Таблица обновляется сама каждый час, бот и ChatPlace дополнительно каждые 5 минут.</p></div></div>
-      <div class="table-wrap short"><table><thead><tr><th>Источник</th><th>Обновлено</th><th>Состояние</th></tr></thead><tbody>
-      ${(db.statuses || []).map(s => `<tr><td><b>${esc(s.source)}</b></td><td class="nowrap">${esc(s.updated)}</td><td>${esc(s.status)}</td></tr>`).join('')}</tbody></table></div></div>`;
-
-    h += `<div class="panel"><div class="panel-head"><div><h2>Как считаются цифры</h2></div></div><ul class="check-list">
-      <li><b>Публикации и охват</b> ставятся на день публикации. Охват берётся из Instagram за всё время жизни публикации. У рилсов и пробников в «Охват» идут просмотры, как в рабочей таблице; настоящий охват виден в карточке. Подписок у рилсов Instagram не отдаёт.</li>
-      <li><b>Регистрации</b>: вход в бота по ссылке с кодом. Повторный вход того же человека по той же ссылке не считается. Тестовые входы исключены.</li>
-      <li><b>Анкеты</b> ставятся на день создания сделки в amoCRM, <b>продажи и сумма</b> на день оплаты. Направление и креатив по метке трафика или коду.</li>
-      <li><b>Пробники</b>: рилсы, которых нет в ленте профиля (пробные). Отдельный канал в органике.</li>
-      <li><b>Оценка в карточке</b> («работает хорошо», «средне», «без результата») сравнивает материал с другими материалами того же канала за тот же период: место по сумме продаж, продажам, валидным анкетам, анкетам и регистрациям.</li>
-      <li><b>Охват аккаунта Instagram</b> за день считает Meta по своему (тихоокеанскому) времени, данные приходят с задержкой до 48 часов.</li>
-      <li><b>Конверсия больше 100%</b> не показывается: часть анкет приходит не через бота (например, из рекламы сразу на сайт).</li>
-      <li><b>Платный трафик</b>: расход из таблицы таргетолога по дням, без деления на креативы.</li></ul></div>`;
-    return h;
+  // ================= Работает ли всё: индикатор в шапке =================
+  // Зелёный: все источники обновляются. Красный: источник с ошибкой («нет доступа…», «ошибка…») или таблица не обновлялась больше 2,5 часа.
+  // По клику список источников: когда обновлялся каждый и что ответил. «Затраты» и «План» сюда не входят: их вносит команда.
+  const HIDE_SOURCES = /^(Затраты|План)$/i;
+  function brokenSources() { return ((S.db && S.db.statuses) || []).filter(x => !HIDE_SOURCES.test(x.source) && /^(нет доступа|ошибка)/i.test(String(x.status || ''))); }
+  function minutesOf(v) { const m = String(v || '').match(/^(\d{2})\.(\d{2})\.(\d{4})\s+(\d{1,2}):(\d{2})/); return m ? Date.UTC(+m[3], +m[2] - 1, +m[1], +m[4], +m[5]) / 60000 : null; }
+  function nowMinutes() { // сейчас по часам таблицы (Алматы), чтобы сравнить со временем обновления
+    try {
+      const p = new Intl.DateTimeFormat('en-CA', {timeZone: S.db.timezone || 'Asia/Almaty', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}).formatToParts(new Date());
+      const g = t => +(p.find(x => x.type === t) || {}).value;
+      return Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute')) / 60000;
+    } catch (e) { return null; }
+  }
+  function staleMinutes() { const u = minutesOf(S.db.updated), n = nowMinutes(); return u === null || n === null ? 0 : n - u; }
+  function ageText(min) { return min < 60 ? Math.round(min) + ' мин' : min < 48 * 60 ? Math.round(min / 60) + ' ' + plural(Math.round(min / 60), 'час', 'часа', 'часов') : Math.round(min / 1440) + ' ' + plural(Math.round(min / 1440), 'день', 'дня', 'дней'); }
+  function healthLabel() {
+    const upd = esc(S.db.updated || '—');
+    if (S.fromCache === 'loading') return `<i class="warn"></i> Данные на ${upd}, загружаю свежие…`;
+    if (S.fromCache) return `<button type="button" class="health bad" data-action="health"><i></i> Таблица не ответила, показаны данные на ${upd}</button>`;
+    const broken = brokenSources(), stale = staleMinutes();
+    if (broken.length) return `<button type="button" class="health bad" data-action="health"><i></i> Не обновляется: ${esc(broken.map(x => x.source).join(', '))} · данные на ${upd}</button>`;
+    if (stale > 150) return `<button type="button" class="health bad" data-action="health"><i></i> Таблица не обновлялась ${ageText(stale)} · данные на ${upd}</button>`;
+    return `<button type="button" class="health ok" data-action="health" title="Нажмите, чтобы увидеть все источники"><i></i> Всё обновляется · данные на ${upd}</button>`;
+  }
+  function renderHealthPop() {
+    const box = $('healthPop'); if (!box) return;
+    if (!S.health || !S.db) { box.hidden = true; return; }
+    const list = (S.db.statuses || []).filter(x => !HIDE_SOURCES.test(x.source));
+    const cls = x => /^(нет доступа|ошибка)/i.test(String(x.status || '')) ? 'bad' : /^ок/i.test(String(x.status || '')) ? 'ok' : 'gray';
+    const stale = staleMinutes();
+    box.hidden = false;
+    box.innerHTML = `<div class="hp-head"><b>Источники данных</b><button type="button" class="drawer-close" data-action="health" aria-label="Закрыть">×</button></div>
+      ${stale > 150 ? `<p class="hp-warn">Таблица не обновлялась ${ageText(stale)}. Автообновление, похоже, остановилось: в таблице меню «Оцифровка → Обновить всё сейчас», если не поможет, напишите Максиму.</p>` : ''}
+      <ul>${list.map(x => `<li class="${cls(x)}"><i></i><div><b>${esc(x.source)}</b><span>${esc(x.status || '—')}</span></div><em>${esc(x.updated || '')}</em></li>`).join('')}</ul>
+      <p class="hp-note">Таблица обновляется сама каждый час, бот и ChatPlace каждые 5 минут. Красный источник: его цифры не обновляются, остальные считаются как обычно. Если красный больше двух часов, напишите Максиму.</p>`;
   }
 
   // ================= Карточка материала и сравнение =================
@@ -979,7 +936,7 @@
     const raw = decodeURIComponent(location.hash.slice(1)), i = raw.indexOf('?');
     let id = i >= 0 ? raw.slice(0, i) : raw;
     const p = new URLSearchParams(i >= 0 ? raw.slice(i + 1) : '');
-    if (id === 'dynamics') id = 'summary'; // отдельной вкладки больше нет, динамика на «Сводке»
+    if (id === 'dynamics' || id === 'quality') id = 'summary'; // этих вкладок больше нет: динамика на «Сводке», состояние источников в шапке
     if (TABS.some(t => t.id === id)) S.tab = id;
     if (p.get('p')) S.preset = p.get('p');
     else if (p.get('from') && p.get('to')) { S.from = p.get('from'); S.to = p.get('to'); S.preset = ''; }
@@ -1024,6 +981,7 @@
       const act = el.dataset.action;
       if (act === 'retry' || el.id === 'reloadBtn') { reload(el.id === 'reloadBtn'); return; }
       if (el.id === 'resetBtn' || act === 'reset') { S.dirs = null; S.chans = null; applyPreset(C.DEFAULT_PERIOD); Object.keys(S.ui).forEach(k => { if (k.indexOf('t:') === 0) S.ui[k].q = ''; if (/^(u:|top:type:)/.test(k)) S.ui[k] = ''; }); render(); return; }
+      if (act === 'health') { S.health = !S.health; renderHealthPop(); return; }
       if (act === 'toFilters') { window.scrollTo({top: 0, behavior: 'smooth'}); return; }
       if (act === 'cmpOpen') { S.card = '__compare'; renderCard(); return; }
       if (act === 'cmpClear') { S.cmp.clear(); if (S.card === '__compare') closeDrawer(); render(); return; }
@@ -1064,8 +1022,10 @@
       const el = e.target;
       if (el.dataset.search) { const st = S.ui['t:' + el.dataset.search] || (S.ui['t:' + el.dataset.search] = {}); st.q = el.value; render(); }
     });
+    // список источников закрывается кликом мимо него
+    document.addEventListener('click', e => { if (S.health && e.target.closest && !e.target.closest('#healthPop,[data-action="health"]')) { S.health = false; renderHealthPop(); } });
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape') closeDrawer();
+      if (e.key === 'Escape') { closeDrawer(); if (S.health) { S.health = false; renderHealthPop(); } }
       if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('direction-card')) { e.preventDefault(); e.target.click(); }
     });
     // короткая полоса фильтров при прокрутке
