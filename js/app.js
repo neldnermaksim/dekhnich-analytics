@@ -745,7 +745,7 @@
     const box = $('healthPop'); if (!box) return;
     if (!S.health || !S.db) { box.hidden = true; return; }
     const list = (S.db.statuses || []).filter(x => !HIDE_SOURCES.test(x.source));
-    const cls = x => /^(нет доступа|ошибка)/i.test(String(x.status || '')) ? 'bad' : /^ок/i.test(String(x.status || '')) ? 'ok' : 'gray';
+    const cls = x => /^(нет доступа|ошибка)/i.test(String(x.status || '')) ? 'bad' : 'ok'; // всё, что без ошибки, обновляется
     const stale = staleMinutes();
     box.hidden = false;
     box.innerHTML = `<div class="hp-head"><b>Источники данных</b><button type="button" class="drawer-close" data-action="health" aria-label="Закрыть">×</button></div>
