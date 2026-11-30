@@ -21,9 +21,9 @@
   const TAB_OF_DIR = {'Органика': 'organic', 'Платный': 'paid', 'Работа с базой': 'base', 'Не определено': 'quality'};
 
   // Состояние: что выбрано сейчас. ui хранит сортировки, поиск и переключатели внутри вкладок.
-  // cmp — материалы, отмеченные для сравнения; card — открытая карточка; editKey — код правок плана и затрат.
+  // cmp — материалы, отмеченные для сравнения; card — открытая карточка; msg — ответ таблицы после правки плана или затрат.
   const S = {db: null, fromCache: false, tab: 'summary', from: '', to: '', preset: '', dirs: null, chans: null, ui: {},
-    cmp: new Set(), card: null, cardMode: null, editKey: '', busy: false, msg: ''};
+    cmp: new Set(), card: null, cardMode: null, busy: false, msg: ''};
   const TABLES = {}; // видимые строки каждой таблицы, для выгрузки в CSV
 
   const $ = id => document.getElementById(id);
@@ -32,14 +32,11 @@
   const tab = () => TABS.find(t => t.id === S.tab) || TABS[0];
   const ui = (k, def) => (k in S.ui ? S.ui[k] : def);
   const M = (k, v) => D.fmtMetric(k, v);
-  const store = {get: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
-    set: (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} }};
 
   // ================= Загрузка =================
   async function start() {
     $('logo').textContent = C.LOGO; $('appTitle').textContent = C.TITLE; document.title = C.TITLE;
     $('sheetLink').href = C.SHEET_URL;
-    S.editKey = store.get('dash-edit-key');
     readHash();
     bindEvents();
     await reload(false);
@@ -660,7 +657,7 @@
   // ================= Вкладка «План и затраты» =================
   // План и затраты вносятся прямо здесь (по коду правок) и записываются в листы «План» и «Затраты» таблицы.
   const PLAN_DIRS = ['Все', 'Органика', 'Платный', 'Работа с базой'];
-  function canEdit() { return !!(S.db && S.db.editEnabled && S.editKey); }
+  function canEdit() { return !!(S.db && S.db.editEnabled); } // правки без кода; выключаются в таблице
   function renderPlan() {
     const db = S.db, today = db.maxDate;
     const months = [];
@@ -690,7 +687,7 @@
       return `<td><div class="plan-cell"><b>${M(k, f)}</b> <span class="muted">${eff !== null && eff !== undefined ? 'из ' + M(k, eff) + ' · ' + D.fmt(pr.p, 'pct0') : ''}</span>${pr ? pr.bar : ''}
         <small class="st ${st.cls}">${esc(st.text)}</small>${input}</div></td>`;
     };
-    h += `<div class="panel"><div class="panel-head"><div><h2>План по направлениям</h2><p>${edit ? 'Впишите план и нажмите «Сохранить план». Пустое поле — плана нет. Если у «Все» плана нет, он считается как сумма направлений.' : 'Чтобы изменить план, введите код правок вверху страницы.'}</p></div>
+    h += `<div class="panel"><div class="panel-head"><div><h2>План по направлениям</h2><p>${edit ? 'Впишите план и нажмите «Сохранить план». Пустое поле — плана нет. Если у «Все» плана нет, он считается как сумма направлений.' : 'Правки из дашборда выключены, план можно изменить в таблице (лист «План»).'}</p></div>
       ${edit ? `<div class="panel-tools"><button type="button" class="btn primary" data-action="savePlan" ${S.busy ? 'disabled' : ''}>Сохранить план</button></div>` : ''}</div>
       <div class="table-wrap short"><table class="plan-table"><thead><tr><th>Направление</th>${D.PLAN_METRICS.map(k => `<th>${esc(D.METRIC[k].label)}</th>`).join('')}</tr></thead><tbody>
       ${PLAN_DIRS.map(d => `<tr class="dir-row"><td>${d === 'Все' ? '<b>Все направления</b>' : pill(d, d === 'Платный' ? 'Платный трафик' : d)}</td>${D.PLAN_METRICS.map(k => cell(k, d)).join('')}</tr>`).join('')}
@@ -700,13 +697,9 @@
   }
   function editBox() {
     const db = S.db;
-    if (!db.editEnabled) return `<div class="alert info"><strong>Правки из дашборда выключены</strong><span>Максим включает их в таблице: меню «Оцифровка → Код для правок в дашборде». Пока план и затраты видны, но менять их можно только в таблице (листы «План» и «Затраты»).</span><a href="${esc(db.sheetUrl || C.SHEET_URL)}" target="_blank" rel="noreferrer">Открыть таблицу ↗</a></div>`;
-    if (!S.editKey) return `<div class="panel edit-box"><div><b>Чтобы вносить план и затраты, введите код правок</b><span class="muted small">Код один на команду, его даёт Максим. Он запомнится в этом браузере.</span></div>
-      <form data-form="login"><input type="password" name="key" autocomplete="off" placeholder="Код правок"><button type="submit" class="btn primary" ${S.busy ? 'disabled' : ''}>Войти</button></form>${msgLine()}</div>`;
-    return `<div class="panel edit-box ok"><div><b>Режим правки включён</b><span class="muted small">Изменения сохраняются в таблицу аналитики, цифры на дашборде обновятся через несколько секунд.</span></div>
-      <button type="button" class="btn" data-action="logout">Выйти из режима правки</button>${msgLine()}</div>`;
+    if (!db.editEnabled) return `<div class="alert info"><strong>Правки из дашборда выключены</strong><span>Включить: таблица аналитики, меню «Оцифровка → Правки из дашборда: вкл / выкл». Пока план и затраты видны, но менять их можно только в таблице (листы «План» и «Затраты»).</span><a href="${esc(db.sheetUrl || C.SHEET_URL)}" target="_blank" rel="noreferrer">Открыть таблицу ↗</a></div>`;
+    return S.msg ? `<div class="panel edit-box ${S.msg.indexOf('✓') === 0 ? 'ok' : S.busy ? '' : 'err'}"><div><b>${esc(S.msg)}</b><span class="muted small">Изменения сохраняются в таблицу аналитики (листы «План» и «Затраты»), цифры на дашборде обновляются сами.</span></div></div>` : '';
   }
-  const msgLine = () => S.msg ? `<p class="edit-msg ${S.msg.indexOf('✓') === 0 ? 'ok' : ''}">${esc(S.msg)}</p>` : '';
   // Планы по каналам (если внесены в таблице) — только просмотр.
   function chanPlanTable(month, plan, dc) {
     const keys = Object.keys(plan.chans); if (!keys.length) return '';
@@ -734,13 +727,13 @@
         <input name="article" placeholder="Статья: например, зарплата сторисмейкера" maxlength="120">
         <input name="amount" inputmode="decimal" placeholder="Сумма">
         <select name="currency"><option>₸</option><option>$</option></select>
-        <button type="submit" class="btn primary" ${S.busy ? 'disabled' : ''}>Добавить</button></form>` : '<p class="note">Чтобы добавить или удалить затраты, введите код правок вверху страницы.</p>'}</div>`;
+        <button type="submit" class="btn primary" ${S.busy ? 'disabled' : ''}>Добавить</button></form>` : '<p class="note">Правки из дашборда выключены, затраты можно изменить в таблице (лист «Затраты»).</p>'}</div>`;
   }
   async function sendEdit(payload, okText) {
     S.busy = true; S.msg = 'Сохраняю…'; render();
     try {
-      const r = await D.post(Object.assign({key: S.editKey}, payload));
-      if (!r.ok) { S.msg = r.error || 'Не получилось сохранить'; if (/Неверный код/.test(S.msg)) { S.editKey = ''; store.set('dash-edit-key', ''); } return false; }
+      const r = await D.post(payload);
+      if (!r.ok) { S.msg = r.error || 'Не получилось сохранить'; return false; }
       S.msg = '✓ ' + okText;
       await reload(true);
       return true;
@@ -1035,7 +1028,6 @@
       if (act === 'cmpOpen') { S.card = '__compare'; renderCard(); return; }
       if (act === 'cmpClear') { S.cmp.clear(); if (S.card === '__compare') closeDrawer(); render(); return; }
       if (act === 'cardFull') { S.cardMode = S.cardMode === 'full' ? null : 'full'; renderCard(); return; }
-      if (act === 'logout') { S.editKey = ''; store.set('dash-edit-key', ''); S.msg = ''; render(); return; }
       if (act === 'savePlan') {
         const month = ui('plan:month', S.db.maxDate.slice(0, 7)), by = {};
         document.querySelectorAll('[data-plan]').forEach(inp => { const [d, k] = inp.dataset.plan.split('|'); (by[d] = by[d] || {direction: d, channel: ''})[k] = inp.value.trim(); });
@@ -1050,14 +1042,6 @@
       const f = e.target; if (!f.dataset || !f.dataset.form) return;
       e.preventDefault();
       const v = n => (f.elements[n] ? f.elements[n].value : '').trim();
-      if (f.dataset.form === 'login') {
-        const key = v('key'); if (!key) return;
-        S.busy = true; S.msg = 'Проверяю код…'; render();
-        try { const r = await D.post({action: 'check', key}); if (r.ok) { S.editKey = key; store.set('dash-edit-key', key); S.msg = '✓ Код верный, можно вносить план и затраты'; } else S.msg = r.error || 'Код не подошёл'; }
-        catch (err) { S.msg = 'Не получилось проверить код: ' + err.message; }
-        finally { S.busy = false; render(); }
-        return;
-      }
       if (f.dataset.form === 'cost') {
         const month = ui('plan:month', S.db.maxDate.slice(0, 7));
         if (!v('article') || !v('amount')) { S.msg = 'Заполните статью и сумму'; render(); return; }
