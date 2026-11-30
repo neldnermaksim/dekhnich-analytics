@@ -47,6 +47,15 @@
     }
   }
 
+  // Правка из дашборда (план, затраты): JSON уходит в то же веб-приложение. Код правок проверяет таблица.
+  // Тело строкой (text/plain), чтобы браузер не делал предварительный запрос, которого Apps Script не понимает.
+  async function post(payload) {
+    const r = await fetch(CONFIG.API_URL.split('?')[0], {method: 'POST', body: JSON.stringify(payload)});
+    let j = null; try { j = await r.json(); } catch (e) {}
+    if (!j) throw new Error('таблица не ответила');
+    return j;
+  }
+
   // Последние сохранённые данные (чтобы сразу что-то показать, пока таблица отвечает).
   function cached() {
     const c = readCache();
@@ -173,6 +182,20 @@
     return fact / passed * all;
   }
 
+  // Идём ли в плане: сравниваем факт с тем, сколько должно быть к сегодняшнему дню при ровном темпе.
+  // cls: ok (в плане или выполнен), warn (немного отстаём), bad (отстаём), wait (месяц не начался), '' (плана нет).
+  function planStatus(fact, plan, month, today, key) {
+    if (plan === null || plan === undefined || plan === '') return {cls: '', text: 'плана нет'};
+    const start = month + '-01', end = monthEnd(start);
+    if (fact >= plan) return {cls: 'ok', text: 'план выполнен'};
+    if (today < start) return {cls: 'wait', text: 'месяц не начался'};
+    if (today > end) return {cls: 'bad', text: 'не выполнен, не хватило ' + fmtMetric(key, plan - fact)};
+    const need = plan * daysBetween(start, today) / daysBetween(start, end);
+    const r = need ? fact / need : 1;
+    if (r >= 0.95) return {cls: 'ok', text: 'идём в плане', need};
+    return {cls: r >= 0.8 ? 'warn' : 'bad', text: (r >= 0.8 ? 'немного отстаём' : 'отстаём') + ': к сегодня нужно ' + fmtMetric(key, need), need};
+  }
+
   // ---------- форматирование ----------
   const nf = new Intl.NumberFormat('ru-RU', {maximumFractionDigits: 0});
   const nf2 = new Intl.NumberFormat('ru-RU', {minimumFractionDigits: 2, maximumFractionDigits: 2});
@@ -190,6 +213,7 @@
     if (kind === 'pct') return (v * 100).toFixed(1).replace('.', ',') + '%';
     if (kind === 'pct0') return nf.format(Math.round(v * 100)) + '%';
     if (kind === 'usd') return '$' + nf2.format(v);
+    if (kind === 'dec') return (Math.round(v * 10) / 10).toString().replace('.', ',');
     return nf.format(Math.round(v));
   }
   function fmtMetric(key, v) { return fmt(v, (METRIC[key] || {}).fmt || 'int'); }
@@ -206,7 +230,7 @@
   }
   function rangeLabel(a, b) { return !a ? '—' : a === b ? dFull(a) : dShort(a) + '–' + dFull(b); }
 
-  window.Data = {BASE, METRICS, METRIC, DIR, PLAN_METRICS, load, cached, normalize, fmtShort, filter, zero, add, derive, sum, byDirChannel, byUnit,
+  window.Data = {BASE, METRICS, METRIC, DIR, PLAN_METRICS, load, post, planStatus, cached, normalize, fmtShort, filter, zero, add, derive, sum, byDirChannel, byUnit,
     unitTitle, byPeriod, bucketOf, planFor, forecast, iso, parse, addDays, monthStart, monthEnd, daysBetween, fmt, fmtMetric, dShort, dFull,
     monthLabel, weekday, periodLabel, rangeLabel};
 })();
