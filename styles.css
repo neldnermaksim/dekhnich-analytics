@@ -29,8 +29,27 @@ button { font: inherit }
 .head-meta { font-size: 12px; color: #c6cbd1 }
 .head-meta i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #42cf84; margin-right: 5px }
 .head-meta i.warn { background: #f0a93b }
-.head-meta .head-alert { color: #ffd9a0; font-weight: 600; text-decoration: none; border: 0; padding: 0 }
-.head-meta .head-alert:hover { text-decoration: underline }
+.health { border: 0; background: none; color: #c6cbd1; font: inherit; cursor: pointer; padding: 4px 6px; border-radius: 6px; text-align: left }
+.health:hover { background: #22272d; color: #fff }
+.health.bad { color: #ffb4a8; font-weight: 650 }
+.health.bad i { background: #ff6b57 }
+/* список источников: открывается кликом по индикатору в шапке */
+.health-pop { position: absolute; right: max(24px, calc((100vw - var(--page)) / 2)); top: 58px; z-index: 40; width: min(460px, calc(100vw - 28px)); background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 34px rgba(20, 23, 26, .18); padding: 14px 16px }
+.health-pop[hidden] { display: none }
+.hp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px }
+.hp-head .drawer-close { position: static; font-size: 20px }
+.health-pop ul { list-style: none; margin: 0; padding: 0 }
+.health-pop li { display: grid; grid-template-columns: 12px 1fr auto; gap: 8px; align-items: start; padding: 8px 0; border-bottom: 1px solid #eef0f3 }
+.health-pop li i { width: 8px; height: 8px; border-radius: 50%; margin-top: 5px; background: #b9bfc7 }
+.health-pop li.ok i { background: #22a565 }
+.health-pop li.bad i { background: #e0412b }
+.health-pop li.bad b { color: var(--red) }
+.health-pop li div { display: grid; gap: 1px }
+.health-pop li span { font-size: 11px; color: var(--muted) }
+.health-pop li em { font-style: normal; font-size: 11px; color: var(--muted); white-space: nowrap }
+.hp-note { font-size: 11px; color: var(--muted); margin: 10px 0 0 }
+.hp-warn { font-size: 12px; color: var(--red); background: var(--red-soft); border-radius: 7px; padding: 8px 10px; margin: 0 0 6px }
+.direction-card .card-note { display: block; margin-top: 10px; font-size: 11px; color: var(--muted) }
 .head-meta a { color: #fff; text-decoration: none; border-left: 1px solid #444a51; padding-left: 12px }
 .head-btn { border: 1px solid #444a51; background: none; color: #fff; border-radius: 6px; padding: 5px 10px; cursor: pointer; font-size: 12px }
 .head-btn:hover { border-color: #8a919b }
@@ -244,22 +263,6 @@ td.pub-cell { min-width: 220px; max-width: 360px; white-space: normal }
 tr.dir-row td { font-weight: 700; background: #fafbfc }
 tr.chan-row td:first-child { padding-left: 26px }
 
-/* ---------- Качество данных ---------- */
-.quality-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px }
-.issue { background: #fff; border: 1px solid var(--line); border-radius: 9px; padding: 16px; border-top: 3px solid #aeb4bd }
-.issue > span { font-size: 9px; font-weight: 850; letter-spacing: .08em }
-.issue h2 { font-size: 16px; margin: 7px 0 5px }
-.issue p { margin: 0; color: var(--muted) }
-.issue ul { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-size: 12px }
-.issue.critical { border-top-color: var(--red) }
-.issue.critical > span { color: var(--red) }
-.issue.warning { border-top-color: #d27a16 }
-.issue.warning > span { color: var(--orange) }
-.issue.ok { border-top-color: var(--green) }
-.issue.ok > span { color: var(--green) }
-.issue.info > span { color: #667080 }
-.check-list { margin: 0; padding-left: 22px; display: grid; gap: 8px }
-.check-list li::marker { color: var(--green) }
 
 /* ---------- Карточка публикации (справа) ---------- */
 .drawer { position: fixed; inset: 0; z-index: 50; background: rgba(20, 23, 26, .35); display: flex; justify-content: flex-end }
@@ -288,7 +291,6 @@ tr.chan-row td:first-child { padding-left: 26px }
 @media (max-width: 1200px) {
   .kpi-grid, .kpi-grid.cols-6 { grid-template-columns: repeat(4, 1fr) }
   .direction-grid, .plan-grid { grid-template-columns: repeat(2, 1fr) }
-  .quality-grid { grid-template-columns: 1fr 1fr }
 }
 @media (max-width: 760px) {
   .topbar { padding: 10px 14px; flex-wrap: wrap }
@@ -300,7 +302,7 @@ tr.chan-row td:first-child { padding-left: 26px }
   .page-title h1 { font-size: 24px }
   .source-status { text-align: left; margin-top: 10px }
   .kpi-grid, .kpi-grid.cols-6 { grid-template-columns: repeat(2, 1fr) }
-  .two-col, .half, .direction-grid, .plan-grid, .quality-grid { grid-template-columns: 1fr }
+  .two-col, .half, .direction-grid, .plan-grid { grid-template-columns: 1fr }
   .alert { display: block }
   .alert button, .alert a { margin: 6px 0 0; display: inline-block }
   .live-badge { display: none }

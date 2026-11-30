@@ -21,7 +21,7 @@
 
 - `js/config.js`: настройки (адрес данных, размер топа, период по умолчанию).
 - `js/data.js`: загрузка (`load`), отправка правок (`post`), выборка (`filter`), суммы (`sum`, `byDirChannel`, `byUnit`, `byPeriod`), план (`planFor`, `forecast`, `planStatus`), форматирование (`fmt`, `dShort`…). Ничего про внешний вид.
-- `js/app.js`: вкладки (`TABS`), фильтры и короткая полоса фильтров (`stickyBar`), общие куски (`table`, `tableTools`, `topTable`, `dynamicsBlock`, `kpi`, `pill`), по функции на вкладку (`renderSummary`, `renderDirection`, `renderPaid`, `renderPlan`, `renderQuality`), блоки направления (`channelsPanel`, `materialsPanel`, `formatPanel`, `igPanel`), карточка и сравнение (`renderCard`, `assess`, `renderCompare`), правки (`editBox`, `costsPanel`, `sendEdit`), события (`bindEvents`).
+- `js/app.js`: вкладки (`TABS`), фильтры и короткая полоса фильтров (`stickyBar`), общие куски (`table`, `tableTools`, `topTable`, `dynamicsBlock`, `kpi`, `pill`), по функции на вкладку (`renderSummary`, `renderDirection`, `renderPaid`, `renderPlan`), состояние источников в шапке (`healthLabel`, `renderHealthPop`), блоки направления (`channelsPanel`, `materialsPanel`, `formatPanel`, `igPanel`), карточка и сравнение (`renderCard`, `assess`, `renderCompare`), правки (`editBox`, `costsPanel`, `sendEdit`), события (`bindEvents`).
 - `styles.css`: цвета в `:root`. Цвета направлений: органика зелёный, платный оранжевый, база фиолетовый, «не определено» красный. Не переназначай их.
 
 ## Как добавить…
