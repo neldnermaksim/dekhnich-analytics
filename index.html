@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>Маркетинговая аналитика</title>
-<link rel="stylesheet" href="./styles.css?v=6">
+<link rel="stylesheet" href="./styles.css?v=7">
 </head>
 <body>
 <header class="topbar">
@@ -18,6 +18,7 @@
 </header>
 
 <nav class="nav" id="nav"></nav>
+<div class="sticky-filters" id="stickyBar"></div>
 
 <main>
   <section class="filters" id="filters">
@@ -45,12 +46,14 @@
   <div id="view"><div class="loading">Загружаю данные из таблицы…</div></div>
 </main>
 
+<div class="cmp-bar" id="cmpBar" hidden></div>
+
 <aside class="drawer" id="drawer" hidden>
   <div class="drawer-box"><button type="button" class="drawer-close" id="drawerClose" aria-label="Закрыть">×</button><div id="drawerBody"></div></div>
 </aside>
 
-<script src="./js/config.js?v=6"></script>
-<script src="./js/data.js?v=6"></script>
-<script src="./js/app.js?v=6"></script>
+<script src="./js/config.js?v=7"></script>
+<script src="./js/data.js?v=7"></script>
+<script src="./js/app.js?v=7"></script>
 </body>
 </html>

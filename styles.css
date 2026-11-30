@@ -157,7 +157,7 @@ main { max-width: var(--page); margin: auto; padding: 22px 24px 60px }
 .direction-card.unknown header b { background: var(--red-soft); color: var(--red) }
 
 /* ---------- Таблицы ---------- */
-.table-wrap { overflow: auto; max-height: 680px; border: 1px solid var(--line); border-radius: 9px }
+.table-wrap { overflow: auto; max-height: min(72vh, 680px); border: 1px solid var(--line); border-radius: 9px }
 .table-wrap.short { max-height: none }
 table { width: 100%; border-collapse: collapse }
 th, td { border-bottom: 1px solid var(--line); padding: 9px 9px; text-align: left; vertical-align: middle }
@@ -170,7 +170,7 @@ th.sorted.asc:after { content: " ↑" }
 td { font-size: 12px }
 tbody tr:hover td { background: #fafcff }
 .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap }
-tfoot td { white-space: nowrap; background: #f1f4f8; font-weight: 750; border-top: 2px solid #ccd3de; position: sticky; bottom: 0; z-index: 1 }
+tr.total-row td { white-space: nowrap; background: #eef2f8; font-weight: 750; border-bottom: 2px solid #ccd3de; position: sticky; top: 33px; z-index: 2; font-size: 12px }
 td.title-cell { min-width: 240px; max-width: 420px }
 .unit-link { border: 0; background: none; padding: 0; color: var(--ink); font-weight: 650; text-align: left; cursor: pointer; font-size: 12px }
 td.title-cell .unit-link { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
@@ -264,7 +264,8 @@ tr.chan-row td:first-child { padding-left: 26px }
 /* ---------- Карточка публикации (справа) ---------- */
 .drawer { position: fixed; inset: 0; z-index: 50; background: rgba(20, 23, 26, .35); display: flex; justify-content: flex-end }
 .drawer[hidden] { display: none }
-.drawer-box { width: min(560px, 100%); height: 100%; overflow: auto; background: #fff; padding: 22px 24px 40px; position: relative; box-shadow: -8px 0 30px rgba(0, 0, 0, .15) }
+.drawer-box { width: min(1000px, 100%); height: 100%; overflow: auto; background: #fff; padding: 22px 26px 40px; position: relative; box-shadow: -8px 0 30px rgba(0, 0, 0, .15) }
+.drawer.full .drawer-box { width: 100% }
 .drawer-close { position: absolute; right: 14px; top: 12px; border: 0; background: none; font-size: 26px; line-height: 1; cursor: pointer; color: var(--muted) }
 .drawer h2 { font-size: 20px; margin: 8px 30px 6px 0; line-height: 1.25 }
 .drawer h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 22px 0 8px }
@@ -272,7 +273,7 @@ tr.chan-row td:first-child { padding-left: 26px }
 .drawer dt { color: var(--muted); font-size: 12px }
 .drawer dd { margin: 0; font-size: 13px; font-variant-numeric: tabular-nums }
 .drawer .open-btn { display: inline-block; margin-top: 10px; background: var(--blue); color: #fff; text-decoration: none; border-radius: 7px; padding: 9px 14px; font-weight: 650 }
-.drawer .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px }
+.drawer .stat-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px }
 .drawer .stat-grid div { border: 1px solid var(--line); border-radius: 7px; padding: 9px }
 .drawer .stat-grid span { display: block; font-size: 10px; color: var(--muted) }
 .drawer .stat-grid b { display: block; font-size: 16px; margin-top: 3px; font-variant-numeric: tabular-nums }
@@ -309,3 +310,150 @@ tr.chan-row td:first-child { padding-left: 26px }
   .top-row .bar { display: none }
   .drawer dl { grid-template-columns: 130px 1fr }
 }
+
+/* ---------- Короткая полоса фильтров (прилипает при прокрутке) ---------- */
+.sticky-filters { position: fixed; left: 0; right: 0; top: 52px; z-index: 19; background: rgba(255, 255, 255, .97); border-bottom: 1px solid var(--line); box-shadow: 0 4px 14px rgba(20, 23, 26, .06); transform: translateY(-120%); transition: transform .18s; pointer-events: none }
+.sticky-filters.show { transform: none; pointer-events: auto }
+.sb-inner { max-width: var(--page); margin: auto; padding: 8px 24px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+.sb-inner > b { font-size: 12px; max-width: 340px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.sb-presets { display: flex; gap: 4px }
+.sb-presets button { border: 1px solid var(--line); background: #fff; color: var(--muted); border-radius: 6px; padding: 4px 8px; font: 600 11px/1.2 inherit; cursor: pointer }
+.sb-presets button.active { border-color: #9db4ef; background: var(--blue-soft); color: var(--blue) }
+.sb-chips { display: flex; gap: 4px; flex-wrap: wrap }
+.sb-chips button { padding: 4px 9px !important; font-size: 11px !important }
+.sb-link { border: 0; background: none; color: var(--blue); cursor: pointer; font: 600 12px/1.2 inherit; padding: 4px 2px }
+.sb-inner .sb-link:first-of-type { margin-left: auto }
+.direction-switch button:before, .channel-switch button:before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; background: #c1c7cf }
+.direction-switch button[data-dir=""]:before, .channel-switch button[data-chan=""]:before { display: none }
+
+/* ---------- Таблицы: страницы, галочки сравнения ---------- */
+.table-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 8px; font-size: 12px; color: var(--muted) }
+.seg.small button { padding: 5px 10px; font-size: 11px }
+th.sel-col, td:has(> .cmp-box) { width: 26px; padding-right: 0 }
+.cmp-box { width: 15px; height: 15px; cursor: pointer; accent-color: var(--blue) }
+tr.sel td { background: var(--blue-soft) }
+tr.dim td { color: #a3a9b1 }
+tr.dim .chan-name { color: #a3a9b1 }
+.chan-name { font-weight: 650; white-space: nowrap }
+.btn.primary { background: var(--blue); border-color: var(--blue); color: #fff }
+.btn.primary:disabled, .btn:disabled { opacity: .55; cursor: default }
+.link-btn { border: 0; background: none; color: var(--blue); cursor: pointer; padding: 0; font: 600 12px/1.2 inherit }
+.mini-chips { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; margin: -4px 0 10px }
+.mini-chips > span { font-size: 11px; color: var(--muted); margin-right: 2px }
+.mini-chips button { border: 1px solid var(--line); border-radius: 6px; background: #fff; padding: 5px 9px; font: 650 11px/1.2 inherit; cursor: pointer; color: #4d5560 }
+.mini-chips button.active { border-color: #7f9be1; background: var(--blue-soft); color: #183f9e }
+.mini-filters { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 0 0 10px }
+.mini-filters label { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted) }
+.mini-filters select { width: auto; min-width: 120px; height: 32px }
+.mini-filters label.check { gap: 5px; color: var(--ink); font-size: 12px }
+details.more { margin-top: 12px }
+details.more > summary { cursor: pointer; color: var(--blue); font-weight: 650; font-size: 13px; padding: 4px 0 }
+
+/* ---------- Топ-10 таблицей ---------- */
+.top-table td.rank { color: #9aa0a9; width: 24px; font-variant-numeric: tabular-nums }
+.top-table td.title-cell { min-width: 260px; max-width: 460px }
+.top-table td.hl { font-weight: 800; background: #f6f8fd }
+.share-cell { min-width: 110px }
+.share-bar { display: inline-block; width: 54px; height: 5px; background: #eef1f5; border-radius: 3px; overflow: hidden; vertical-align: middle; margin-right: 6px }
+.share-bar i { display: block; height: 100%; background: var(--blue) }
+
+/* ---------- Направления на сводке: выбор прямо на странице ---------- */
+.direction-card { position: relative; outline: none }
+.direction-card.on { border-color: #7f9be1; box-shadow: inset 0 0 0 2px #7f9be1; background: #fbfcff }
+.direction-card.off { opacity: .5 }
+.direction-card .card-link { margin-top: 10px; border: 0; background: none; color: var(--blue); font: 650 12px/1.2 inherit; cursor: pointer; padding: 0 }
+.direction-card .card-link:hover { text-decoration: underline }
+
+/* ---------- План: в плане / отстаём ---------- */
+.plan-panel.ok { border-left: 4px solid var(--green) }
+.plan-panel.warn { border-left: 4px solid #d27a16 }
+.plan-panel.bad { border-left: 4px solid var(--red) }
+.st { font-style: normal; font-size: 10px; font-weight: 750; border-radius: 4px; padding: 2px 5px; margin-left: 4px; background: #eef0f3; color: #59616d; white-space: nowrap }
+small.st { display: inline-block; margin: 4px 0 0 }
+.st.ok { background: var(--green-soft); color: var(--green) }
+.st.warn { background: var(--orange-soft); color: var(--orange) }
+.st.bad { background: var(--red-soft); color: var(--red) }
+.plan-in { display: block; width: 100%; max-width: 160px; height: 32px; margin-top: 6px; border: 1px solid #b9c6e4; border-radius: 6px; padding: 0 8px; font: inherit; background: #fbfcff }
+.plan-table td { vertical-align: top }
+.edit-box { display: flex; align-items: center; gap: 16px; flex-wrap: wrap }
+.edit-box > div { display: grid; gap: 2px; margin-right: auto }
+.edit-box.ok { border-left: 4px solid var(--green) }
+.edit-box form { display: flex; gap: 8px }
+.edit-box input { height: 37px; border: 1px solid var(--line); border-radius: 7px; padding: 0 10px; font: inherit; width: 200px }
+.edit-msg { width: 100%; margin: 4px 0 0; font-size: 12px; color: var(--red) }
+.edit-msg.ok { color: var(--green) }
+.cost-form { display: grid; grid-template-columns: 150px 170px 1fr 130px 70px auto; gap: 8px; margin-top: 12px }
+.cost-form input { height: 37px; border: 1px solid var(--line); border-radius: 7px; padding: 0 10px; font: inherit }
+
+/* ---------- Аккаунт Instagram: график ---------- */
+.ig-bars { height: 200px }
+.bar-rect.ig { background: #8e5bd8 }
+.bar-item:hover .bar-rect.ig { background: #6a35b8 }
+.pub-dot { position: absolute; font-size: 9px; font-weight: 800; color: #fff; background: #14794f; border-radius: 8px; padding: 1px 5px }
+.bar-item.open .bar-rect { background: #163c9e }
+
+/* ---------- Карточка материала ---------- */
+.card-top { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; flex-wrap: wrap; padding-right: 26px }
+.card-top h2 { margin: 8px 0 4px !important }
+.card-actions { display: flex; gap: 8px; flex-wrap: wrap }
+.card-actions a.btn { line-height: 37px; text-decoration: none }
+.scope-seg { margin: 14px 0 12px }
+.verdict { border-radius: 10px; padding: 14px 16px; background: #f3f5f8; border-left: 5px solid #aeb4bd; display: grid; gap: 8px }
+.verdict b { display: block; font-size: 17px; margin-bottom: 3px }
+.verdict span { color: #4d5560 }
+.verdict ul { margin: 0; padding-left: 20px; color: #3b424c; display: grid; gap: 3px }
+.verdict.good { background: var(--green-soft); border-left-color: var(--green) }
+.verdict.good b { color: var(--green) }
+.verdict.mid { background: var(--blue-soft); border-left-color: var(--blue) }
+.verdict.warn { background: var(--orange-soft); border-left-color: #d27a16 }
+.verdict.warn b { color: var(--orange) }
+.verdict.bad { background: var(--red-soft); border-left-color: var(--red) }
+.verdict.bad b { color: var(--red) }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 12px 0 8px }
+.tile { border: 1px solid var(--line); border-radius: 9px; padding: 10px 11px; display: grid; gap: 2px }
+.tile > span { font-size: 11px; color: var(--muted) }
+.tile > b { font-size: 22px; font-variant-numeric: tabular-nums }
+.tile em { font-style: normal; font-size: 11px; font-weight: 700; color: #6b7280 }
+.tile em.up { color: var(--green) }
+.tile em.down { color: var(--red) }
+.tile small { font-size: 10px; color: var(--muted) }
+.conv-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 4px }
+.conv-row div { background: #fafbfc; border: 1px solid var(--line); border-radius: 7px; padding: 6px 10px; font-size: 12px }
+.conv-row span { color: var(--muted); margin-right: 6px }
+.card-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px }
+.mini-chart { height: 120px; display: flex; align-items: flex-end; gap: 3px; border-bottom: 1px solid var(--line); padding-top: 14px }
+.mc-day { flex: 1; min-width: 6px; height: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 1px; position: relative; cursor: default }
+.mc-day i { display: block; width: 45%; min-height: 0; border-radius: 2px 2px 0 0 }
+.mc-day i.r, .mc-legend i.r { background: #b9c8f2 }
+.mc-day i.f, .mc-legend i.f { background: var(--blue) }
+.mc-day b { position: absolute; top: -2px; font-size: 10px; color: var(--green) }
+.mc-legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11px; color: #4d5560; margin-top: 6px }
+.mc-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px }
+.mc-legend b { color: var(--green) }
+.text-box { margin-bottom: 10px }
+.text-box > summary { cursor: pointer; font-weight: 700; font-size: 13px; margin-bottom: 6px }
+.text-block { max-height: 320px; overflow: auto }
+
+/* ---------- Сравнение ---------- */
+.cmp-table th { white-space: normal; text-transform: none; font-size: 12px; color: var(--ink); letter-spacing: 0; min-width: 160px; vertical-align: top }
+.cmp-table td { font-variant-numeric: tabular-nums }
+.cmp-table td.best { background: var(--green-soft); color: var(--green); font-weight: 800 }
+.cmp-table td.scn { white-space: pre-wrap; font-size: 11px; color: #4d5560; vertical-align: top }
+.cmp-bar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 45; background: #14171a; color: #fff; border-radius: 12px; padding: 10px 12px 10px 16px; display: flex; gap: 10px; align-items: center; box-shadow: 0 8px 26px rgba(0, 0, 0, .25) }
+.cmp-bar[hidden] { display: none }
+.cmp-bar .btn { height: 34px }
+.cmp-bar .btn:not(.primary) { background: transparent; color: #fff; border-color: #4b5159 }
+
+@media (max-width: 1000px) {
+  .card-cols { grid-template-columns: 1fr }
+  .drawer .stat-grid { grid-template-columns: repeat(3, 1fr) }
+  .cost-form { grid-template-columns: 1fr 1fr }
+  .sb-presets { display: none }
+}
+
+/* много столбиков (например, «Всё время» по дням): все умещаются в ширину, без прокрутки */
+.bars.dense { gap: 1px; overflow: hidden }
+.bars.dense .bar-item { min-width: 0 }
+.bars.dense .bar-rect { width: 80%; border-radius: 2px 2px 0 0 }
+.bar-axis.dense { gap: 1px; overflow: visible }
+.bar-axis.dense span { min-width: 0; overflow: visible; text-align: left }
