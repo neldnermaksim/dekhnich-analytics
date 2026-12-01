@@ -253,9 +253,26 @@
   const selBox = key => `<input type="checkbox" class="cmp-box" data-cmp="${esc(key)}" ${S.cmp.has(key) ? 'checked' : ''} title="Отметить для сравнения">`;
 
   // ---------- общие кусочки ----------
-  function titleCell(r) {
-    const link = safeUrl(r.link);
-    const sub = [r.code ? esc(r.code) : '', link ? `<a class="ext" href="${esc(link)}" target="_blank" rel="noreferrer" title="Открыть публикацию в новой вкладке">открыть ↗</a>` : ''].filter(Boolean).join(' · ');
+  // Ссылка на саму публикацию: из рабочей таблицы («Ссылка на исходник»), иначе из Instagram.
+  function linkOf(r) { const u = r.info || (S.db.units[r.key] || {}); return safeUrl(r.link || u.link || (u.instagram && u.instagram.link)); }
+  function linkName(url) { return /instagram\.com/.test(url) ? 'Instagram' : /(t\.me|telegram)/.test(url) ? 'Telegram' : 'публикация'; }
+  // Почему ссылки нет: у сторис и своих ссылок публикации нет, у остальных её не внесли в рабочую таблицу.
+  function noLinkWhy(r) {
+    const u = r.info || (S.db.units[r.key] || {}), k = String(r.key || '');
+    if (k.indexOf('ads:') === 0 || k.indexOf('utm:') === 0) return 'креатив рекламы';
+    if (/^none:/.test(k)) return 'источник не определён';
+    if (u.type === 'Кодовое слово' || r.channel === 'Публикация не определена') return 'общее кодовое слово';
+    if (k.indexOf('m:') === 0) return 'своя ссылка, не публикация';
+    if (r.channel === 'Сторис') return 'сторис живут сутки';
+    return 'нет в рабочей таблице';
+  }
+  function linkCell(r) {
+    const l = linkOf(r);
+    return l ? `<a class="pub-link" href="${esc(l)}" target="_blank" rel="noreferrer" title="${esc(l)}">${linkName(l)} ↗</a>` : `<span class="muted small">${esc(noLinkWhy(r))}</span>`;
+  }
+  function titleCell(r, withLink) {
+    const link = withLink ? linkOf(r) : '';
+    const sub = [r.code ? esc(r.code) : '', link ? `<a class="ext" href="${esc(link)}" target="_blank" rel="noreferrer">${linkName(link)} ↗</a>` : ''].filter(Boolean).join(' · ');
     return `<button type="button" class="unit-link" data-unit="${esc(r.key)}" title="${esc(r.title)}">${esc(r.title)}</button>` +
       (sub ? `<span class="code">${sub}</span>` : '');
   }
@@ -267,7 +284,8 @@
     pub: {key: 'pubDate', label: 'Дата', get: r => r.pubDate || null, html: r => r.pubDate ? D.dShort(r.pubDate) : '<span class="muted">—</span>'},
     chan: {key: 'channel', label: 'Тип / канал', html: r => `<span class="pill gray">${esc(r.channel)}</span>`},
     dir: {key: 'direction', label: 'Направление', html: r => pill(r.direction)},
-    title: {key: 'title', label: 'Публикация / единица', cls: 'title-cell', html: titleCell, csv: r => r.title},
+    title: {key: 'title', label: 'Публикация / единица', cls: 'title-cell', html: r => titleCell(r), csv: r => r.title},
+    link: {key: 'link', label: 'Ссылка', get: r => linkOf(r) || null, html: linkCell, csv: r => linkOf(r)},
     kw: {key: 'keyword', label: 'Слово'},
     format: {key: 'format', label: 'Формат'},
     views: {key: 'views', label: 'Просмотры', num: true, fmt: 'int', sum: true, get: igViews, tip: 'Из Instagram, за всё время публикации. Показываем, если публикация вышла в выбранный период'},
@@ -299,9 +317,9 @@
       : ['reach', 'registrations', 'forms', 'valid', 'sales', 'revenue'];
     const label = {views: 'Просмотры', validShare: '% валидных', reach: 'Охват', registrations: 'Регистрации', forms: 'Анкеты', valid: 'Валидные', sales: 'Продажи', revenue: 'Сумма продаж', formToSale: 'Анкета → продажа'};
     const val = (u, k) => k === 'views' ? D.fmt(igViews(u), 'int') : k === 'validShare' ? (u.forms ? D.fmt(u.valid / u.forms, 'pct0') : '—') : M(k, u[k]);
-    const head = `<tr><th>#</th><th class="sel-col"></th><th>Материал</th>${kind === 'mixed' ? '<th>Направление</th>' : '<th>Тип</th>'}${mcols.map(k => `<th class="num ${k === metric ? 'sorted' : ''}">${esc(label[k])}</th>`).join('')}<th class="num" title="Какая часть всего показателя «${esc(D.METRIC[metric].label.toLowerCase())}» за период пришлась на этот материал">Доля</th></tr>`;
+    const head = `<tr><th>#</th><th class="sel-col"></th><th>Материал</th>${kind === 'paid' ? '' : '<th>Ссылка</th>'}${kind === 'mixed' ? '<th>Направление</th>' : '<th>Тип</th>'}${mcols.map(k => `<th class="num ${k === metric ? 'sorted' : ''}">${esc(label[k])}</th>`).join('')}<th class="num" title="Какая часть всего показателя «${esc(D.METRIC[metric].label.toLowerCase())}» за период пришлась на этот материал">Доля</th></tr>`;
     const body = top.map((u, i) => `<tr><td class="rank">${i + 1}</td><td>${selBox(u.key)}</td><td class="title-cell">${titleCell(u)}${u.pubDate ? `<span class="code">${D.dShort(u.pubDate)}${u.keyword ? ' · слово «' + esc(u.keyword) + '»' : ''}</span>` : ''}</td>
-      <td>${kind === 'mixed' ? pill(u.direction, u.direction === 'Платный' ? u.channel : u.direction + ' · ' + u.channel) : `<span class="pill gray">${esc(u.channel)}</span>`}</td>
+      ${kind === 'paid' ? '' : `<td class="link-col">${linkCell(u)}</td>`}<td>${kind === 'mixed' ? pill(u.direction, u.direction === 'Платный' ? u.channel : u.direction + ' · ' + u.channel) : `<span class="pill gray">${esc(u.channel)}</span>`}</td>
       ${mcols.map(k => `<td class="num ${k === metric ? 'hl' : ''}">${val(u, k)}</td>`).join('')}
       <td class="num share-cell"><span class="share-bar"><i style="width:${total ? Math.max(2, u[metric] / total * 100) : 0}%"></i></span>${total ? D.fmt(u[metric] / total, 'pct0') : '—'}</td></tr>`).join('');
     const chips = types.length > 1 ? `<div class="mini-chips"><span>Тип:</span><button type="button" class="${!sel.length ? 'active' : ''}" data-toptype="${id}|">Все</button>${types.map(c =>
@@ -449,7 +467,7 @@
     if (fmtSel) list = list.filter(u => (u.format || 'Не указан') === fmtSel);
     if (resOnly) list = list.filter(u => u.registrations || u.forms || u.sales);
     const unitCost = units.some(u => u.cost > 0);
-    const cols = [COL.pub, COL.chan, COL.title, COL.kw, COL.format]
+    const cols = [COL.pub, COL.chan, COL.title, COL.link, COL.kw, COL.format]
       .concat(dir === 'Органика' ? [COL.views] : [])
       .concat([metricCol('reach', {tip: 'У рилсов и пробников здесь просмотры (как в рабочей таблице), у остальных публикаций охват'}), metricCol('actions', {label: 'Действия'}), metricCol('registrations'), metricCol('forms'), metricCol('valid'), metricCol('sales'), metricCol('revenue'),
         metricCol('regToForm', {label: 'Рег. → анкета'})])
@@ -541,7 +559,7 @@
     const creatives = unitRows(rows).filter(u => !u.isAds);
     h += topTable('paid', creatives.filter(u => !u.isUnknown), {title: `Креативы по результату: топ-${C.TOP_N}`, text: 'По меткам в amoCRM: какой креатив привёл анкету и продажу.', kind: 'paid', def: 'forms'});
 
-    const crCols = [{key: 'title', label: 'Креатив', cls: 'title-cell', html: titleCell, csv: r => r.title}, metricCol('forms'), metricCol('valid'),
+    const crCols = [{key: 'title', label: 'Креатив', cls: 'title-cell', html: r => titleCell(r), csv: r => r.title}, metricCol('forms'), metricCol('valid'),
       {key: 'validShare', label: '% валидных', num: true, fmt: 'pct', noTotal: true, get: r => r.forms ? r.valid / r.forms : null},
       metricCol('sales'), metricCol('revenue'), metricCol('formToSale', {label: 'Анкета → продажа'})];
     h += `<div class="panel"><div class="panel-head"><div><h2>Результат каждого креатива</h2><p>Анкеты и продажи по креативам за период. «Креатив не указан в метке»: в метке amo есть только группа объявлений. «Источник не определён»: платная сделка без метки. Отметьте 2–4 креатива галочкой, чтобы сравнить.</p></div>
@@ -601,7 +619,7 @@
     const pubCell = r => {
       if (!r.pubs.length) return '<span class="muted">—</span>';
       if (grain !== 'day') { const by = {}; r.pubs.forEach(p => { by[p.channel] = (by[p.channel] || 0) + 1; }); return esc(Object.keys(by).map(c => c + ' ' + by[c]).join(' · ')); }
-      return r.pubs.slice(0, 3).map(p => `<div class="pub-line"><span class="pill gray">${esc(p.channel)}</span> <button type="button" class="unit-link" data-unit="${esc(p.key)}" title="${esc(p.title)}">${esc(p.title)}</button></div>`).join('') +
+      return r.pubs.slice(0, 3).map(p => `<div class="pub-line"><span class="pill gray">${esc(p.channel)}</span> <button type="button" class="unit-link" data-unit="${esc(p.key)}" title="${esc(p.title)}">${esc(p.title)}</button>${linkOf(p) ? ` <a class="ext" href="${esc(linkOf(p))}" target="_blank" rel="noreferrer">↗</a>` : ''}</div>`).join('') +
         (r.pubs.length > 3 ? `<span class="muted small">и ещё ${r.pubs.length - 3}</span>` : '');
     };
     const cols = [{key: 'date', label: grain === 'day' ? 'День' : grain === 'week' ? 'Неделя' : 'Месяц', html: r => `<b>${esc(D.periodLabel(r, grain))}</b> <span class="muted small">${r.start === open ? '▲' : '▼'}</span>`},
@@ -624,7 +642,7 @@
     const units = D.byUnit(S.db, rows);
     const pubs = units.filter(u => u.publications > 0).sort((a, c) => (a.pubDate || '').localeCompare(c.pubDate || ''));
     const res = units.filter(u => u.registrations || u.forms || u.sales).sort((a, c) => c.revenue - a.revenue || c.forms - a.forms || c.registrations - a.registrations);
-    const line = u => `<div>${pill(u.direction, u.channel)} ${titleCell(u)} ${u.pubDate && b.from !== b.to ? `<span class="muted small">${D.dShort(u.pubDate)}</span>` : ''}
+    const line = u => `<div>${pill(u.direction, u.channel)} ${titleCell(u, true)} ${u.pubDate && b.from !== b.to ? `<span class="muted small">${D.dShort(u.pubDate)}</span>` : ''}
       <span class="muted small">${[u.reach ? 'охват ' + M('reach', u.reach) : '', u.registrations ? 'рег. ' + u.registrations : '', u.forms ? 'анкет ' + u.forms : '', u.valid ? 'валидных ' + u.valid : '', u.sales ? 'продаж ' + u.sales + ' на ' + M('revenue', u.revenue) : '', u.isAds && u.cost ? 'расход ' + M('cost', u.cost) : ''].filter(Boolean).join(' · ')}</span></div>`;
     return `<div class="half"><div><h3 class="small muted">ВЫШЛО (${pubs.length})</h3><div class="day-list">${pubs.map(line).join('') || '<span class="muted">Публикаций нет</span>'}</div></div>
       <div><h3 class="small muted">ПРИНЕСЛО РЕЗУЛЬТАТ (${res.length})</h3><div class="day-list">${res.map(line).join('') || '<span class="muted">Регистраций, анкет и продаж нет</span>'}</div></div></div>`;
@@ -821,7 +839,7 @@
     const me = units.find(x => x.key === key) || D.derive(Object.assign({key, days: {}, title: u.title || D.unitTitle(key), direction: u.direction, channel: u.channel, code: u.code || '', pubDate: u.date || '', link: u.link || '', info: u, views: 0}, D.zero()));
     const peers = units.filter(x => x.channel === me.channel && x.direction === me.direction && !x.isAds && !x.isUnknown && (x.reach || x.registrations || x.forms || x.sales || x.publications) || x.key === key);
     const a = assess(me, peers);
-    const link = safeUrl(me.link), ig = u.instagram, det = u.details || {};
+    const link = linkOf(me), ig = u.instagram, det = u.details || {};
     const paid = isPaid(me);
     const tiles = (paid ? ['forms', 'valid', 'sales', 'revenue', 'registrations'] : ['reach', 'actions', 'registrations', 'forms', 'valid', 'sales', 'revenue']).map(k => {
       const v = me[k] || 0, av = a.avg(k), r = av ? v / av : null; // av === null: сравнить не с чем
@@ -840,10 +858,11 @@
     const scenario = det.scenario || '', descr = det.description || (ig && ig.caption) || '';
     let h = `<div class="card-top"><div>${pill(me.direction || 'Не определено', me.direction)} <span class="pill gray">${esc(me.channel || '')}</span>${ig && ig.kind === 'Пробник' ? ' <span class="pill gray">пробный рилс</span>' : ''}
         <h2>${esc(me.title)}</h2><span class="code">${esc([me.code, me.pubDate ? 'вышло ' + D.dFull(me.pubDate) + ' ' + D.weekday(me.pubDate) : '', u.keyword ? 'кодовое слово «' + u.keyword + '»' : '', det.format ? 'формат: ' + det.format : ''].filter(Boolean).join(' · '))}</span></div>
-      <div class="card-actions">${link ? `<a class="btn primary" href="${esc(link)}" target="_blank" rel="noreferrer">${/instagram/.test(link) ? 'Открыть в Instagram ↗' : 'Открыть публикацию ↗'}</a>` : ''}
+      <div class="card-actions">${link ? `<a class="btn primary" href="${esc(link)}" target="_blank" rel="noreferrer">Открыть в ${linkName(link) === 'публикация' ? 'новой вкладке' : linkName(link)} ↗</a>` : ''}
         <button type="button" class="btn" data-cmp-toggle="${esc(key)}">${S.cmp.has(key) ? '✓ В сравнении' : '+ Сравнить'}</button>
         <button type="button" class="btn" data-action="cardFull">${S.cardMode === 'full' ? 'Свернуть' : 'На весь экран'}</button></div></div>`;
-    if (!link && (u.type === 'Кодовое слово' || /^none:/.test(key))) h += `<p class="note">У этой строки нет своей публикации: сюда попадают входы по кодовому слову из директа и с постов без своей автоматизации.</p>`;
+    h += link ? `<p class="link-line">Ссылка: <a href="${esc(link)}" target="_blank" rel="noreferrer">${esc(link.replace(/^https?:\/\/(www\.)?/, '').replace(/[?#].*$/, ''))}</a></p>`
+      : `<p class="link-line muted">Ссылки на публикацию нет: ${esc({'общее кодовое слово': 'это общее кодовое слово, сюда попадают входы из директа и с постов без своей автоматизации', 'своя ссылка, не публикация': 'это своя ссылка (шапка профиля, актуальное, рассылка), а не отдельная публикация', 'сторис живут сутки': 'сторис живут сутки, постоянной ссылки у них нет', 'нет в рабочей таблице': 'её не внесли в рабочую таблицу (колонка «Ссылка на исходник»)', 'источник не определён': 'источник этих анкет не определён', 'креатив рекламы': 'это креатив рекламы'}[noLinkWhy(me)] || noLinkWhy(me))}.</p>`;
     h += `<div class="seg scope-seg"><button type="button" data-seg="card:scope" data-val="period" class="${!sc.all ? 'active' : ''}">За период ${esc(D.rangeLabel(S.from, S.to))}</button><button type="button" data-seg="card:scope" data-val="all" class="${sc.all ? 'active' : ''}">За всё время</button></div>`;
     h += `<div class="verdict ${a.cls}"><div><b>${esc(a.title)}</b><span>${a.n > 1 ? `Место ${a.place} из ${a.n} среди «${esc(me.channel)}» ${esc(sc.label)}` : 'Сравнить пока не с чем: других материалов этого канала нет'}.
       Принесло: ${M('registrations', me.registrations)} ${plural(me.registrations, 'регистрацию', 'регистрации', 'регистраций')}, ${M('forms', me.forms)} ${plural(me.forms, 'анкету', 'анкеты', 'анкет')} (валидных ${M('valid', me.valid)}), ${M('sales', me.sales)} ${plural(me.sales, 'продажу', 'продажи', 'продаж')} на ${M('revenue', me.revenue)}.</span></div>
@@ -869,7 +888,7 @@
     const list = keys.map(k => units.find(x => x.key === k) || D.derive(Object.assign({key: k, days: {}, title: (db.units[k] || {}).title || D.unitTitle(k), info: db.units[k] || {}, channel: (db.units[k] || {}).channel, direction: (db.units[k] || {}).direction, pubDate: (db.units[k] || {}).date || ''}, D.zero())));
     if (list.length < 2) { showDrawer(`<h2>Сравнение</h2><p class="muted">Отметьте галочкой хотя бы два материала в таблице «Топ-10» или «Все материалы».</p>`); return; }
     const rows = [
-      ['Тип', u => esc(u.channel || '—'), null], ['Вышло', u => u.pubDate ? D.dFull(u.pubDate) : '—', null], ['Формат', u => esc(((u.info || {}).details || {}).format || '—'), null], ['Кодовое слово', u => esc((u.info || {}).keyword || '—'), null],
+      ['Тип', u => esc(u.channel || '—'), null], ['Вышло', u => u.pubDate ? D.dFull(u.pubDate) : '—', null], ['Формат', u => esc(((u.info || {}).details || {}).format || '—'), null], ['Кодовое слово', u => esc((u.info || {}).keyword || '—'), null], ['Ссылка', linkCell, null],
       ['Просмотры', u => D.fmt(u.views || null, 'int'), u => u.views || 0], ['Охват', u => M('reach', u.reach), u => u.reach], ['Целевые действия', u => M('actions', u.actions), u => u.actions],
       ['Регистрации', u => M('registrations', u.registrations), u => u.registrations], ['Анкеты', u => M('forms', u.forms), u => u.forms], ['Валидные', u => M('valid', u.valid), u => u.valid],
       ['% валидных', u => u.forms ? D.fmt(u.valid / u.forms, 'pct0') : '—', u => u.forms ? u.valid / u.forms : -1], ['Продажи', u => M('sales', u.sales), u => u.sales], ['Сумма продаж', u => M('revenue', u.revenue), u => u.revenue],
